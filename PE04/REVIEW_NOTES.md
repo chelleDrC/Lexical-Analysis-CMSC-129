@@ -142,10 +142,12 @@ program with a runtime error.
 `MOD -7 2` = -1). Division by zero stops the program with a runtime error.
 There is no 32-bit overflow: Python integers have no limit.
 
-**A6. ⚠ The executable was not built.** `build.bat` uses PyInstaller like
-PE02/PE03, but PyInstaller is not installed on this laptop, so
-`dist\IOLStudio.exe` was not tested. Run `pip install pyinstaller`, then
-`build.bat`, then open the `.exe` and try `test_with_input.iol`.
+**A6. Executable.** `build.bat` (PyInstaller 6.22, Python 3.13) builds
+`dist\IOLStudio.exe` (about 10 MB). The `.exe` opens the IDE window. Compile
+and Execute were tested from the source code, but not by clicking inside the
+`.exe`. Open `test_with_input.iol` in the `.exe` and run it once before zipping.
+`dist\` is not in git: rebuild it with `build.bat` on the laptop that makes the
+zip.
 
 **A7. Folder and PE number.** We assumed this is **PE04** (after PE02 and
 PE03), so the folder is `PE04/` and the zip is
