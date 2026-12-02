@@ -1,265 +1,537 @@
 """
-main_window.py (Member A)
+main_window.py (Richelle De Arce)
 
-Main window of the compiler UI and the program entry point.
-Holds the toolbar, the editor, and the output panels, and connects the
-buttons to the Scanner and to the panels.
+IOL Studio: the IDE for the Integer-Oriented Language, and the program entry
+point (main function).
 
-Layout:
-    Top    - toolbar: Open File, New File, Compile Code, Show Tokenized Code
-    Left   - editor area (EditorPanel)
-    Right  - tokenized code (TokenPanel) above table of variables (VariablePanel)
-    Bottom - console (ConsolePanel) and a status bar
+Layout (same as the sample layout in the project handout):
+
+    +---------------------------------------------------------------+
+    | Menu: File / Edit / Run / Help  + toolbar                      |
+    +------------------------------------------+--------------------+
+    | Code editor (tab label = file name)      | Table of Variables |
+    +------------------------------------------+ Used               |
+    | Console | Tokenized Code                 |                    |
+    +------------------------------------------+--------------------+
+    | status bar                                                     |
 
 Run:
     python main_window.py
 """
 
 import os
+import sys
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
+import compiler
+from exe_interpreter import IOLRuntimeError, run_program
+from ui_console_panel import ConsolePanel
 from ui_editor_panel import EditorPanel
 from ui_token_panel import TokenPanel
-from ui_console_panel import ConsolePanel
 from ui_variable_panel import VariablePanel
-from lex_scanner import Scanner
 
-
+IDE_NAME = "IOL Studio"
+SOURCE_EXTENSION = ".iol"
 IOL_FILE_TYPES = [("IOL source files", "*.iol"), ("All files", "*.*")]
+DEFAULT_BASENAME = "untitled"
+
+# action -> (key sequences, text shown in the menu)
+SHORTCUTS = {
+    "new": (("<Control-n>",), "Ctrl+N"),
+    "open": (("<Control-o>",), "Ctrl+O"),
+    "save": (("<Control-s>",), "Ctrl+S"),
+    "save_as": (("<Control-S>",), "Ctrl+Shift+S"),
+    "compile": (("<F7>", "<Control-b>"), "F7 / Ctrl+B"),
+    "tokens": (("<F8>", "<Control-t>"), "F8 / Ctrl+T"),
+    "execute": (("<F5>", "<Control-r>"), "F5 / Ctrl+R"),
+}
+
+QUICK_REFERENCE = """IOL - Integer-Oriented Language (quick reference)
+
+Program      IOL  ...statements...  LOI
+Define       INT x        INT x IS expr        STR s
+Assign       INTO x IS expr
+Input        BEG x              (pop-up dialog)
+Output       PRINT expr         (literal, variable or numerical expression)
+New line     NEWLN
+Expressions  prefix notation:  ADD a b  SUB a b  MULT a b  DIV a b  MOD a b
+             e.g.  PRINT ADD 1 MULT 2 3   ->  1 + (2 * 3) = 7
+
+Shortcuts    Compile Code         F7 / Ctrl+B
+             Show Tokenized Code  F8 / Ctrl+T
+             Execute Code         F5 / Ctrl+R
+"""
+
+
+class ConsoleIO:
+    """Connects the interpreter to the console, BEG dialog and variable table."""
+
+    def __init__(self, window):
+        self.window = window
+
+    def write(self, text):
+        self.window.console_panel.write(text, "output")
+
+    def read_input(self, name, data_type):
+        self.window.root.update_idletasks()
+        return simpledialog.askstring(f"BEG {name}",
+                                      f"Input for {name} ({data_type}):",
+                                      parent=self.window.root)
+
+    def variable_changed(self, name, data_type, value):
+        self.window.variable_panel.set_value(name, data_type, value)
 
 
 class MainWindow:
 
     def __init__(self, root):
-        """Creates the window, the panels, and the toolbar."""
         self.root = root
-        self.root.title("IOL Compiler - Lexical Analyzer")
-        self.root.geometry("1100x700")
+        self.root.geometry("1200x780")
+        self.root.minsize(820, 520)
 
-        # Lexical analyzer (Member B)
-        self.scanner = Scanner()
-
-        # Result of the most recent compile. None until Compile Code is clicked.
-        self.last_result = None
-
-        # Path of the file loaded in the editor. None for a new, unsaved file.
+        # Path of the file in the editor. None for new code not saved yet.
         self.current_file = None
+        # Folder used for the default filename and the file dialogs
+        self.workspace = os.getcwd()
+        self.untitled_name = self.next_untitled_name()
 
+        # Result of the last compile, and the code it was made from
+        self.last_result = None
+        self.compiled_code = None   # code of the last compile WITHOUT errors
+        self.lexed_code = None      # code of the last .tkn file written
+
+        self.create_menu()
         self.create_toolbar()
         self.create_status_bar()
         self.create_main_area()
+        self.bind_shortcuts()
 
-        # Program ends only when the user closes the window
-        self.root.protocol("WM_DELETE_WINDOW", self.root.destroy)
+        self.root.protocol("WM_DELETE_WINDOW", self.exit_program)
+        self.update_titles()
+        self.console_panel.write(
+            f"Welcome to {IDE_NAME}. Write IOL code in the editor, then "
+            f"Compile (F7) and Execute (F5).\n", "info")
+        self.editor_panel.text.focus_set()
 
     # ------------------------------------------------------------------
     # Layout
     # ------------------------------------------------------------------
 
+    def create_menu(self):
+        menubar = tk.Menu(self.root)
+
+        file_menu = tk.Menu(menubar, tearoff=False)
+        file_menu.add_command(label="New File", command=self.new_file,
+                              accelerator=SHORTCUTS["new"][1])
+        file_menu.add_command(label="Open File...", command=self.open_file,
+                              accelerator=SHORTCUTS["open"][1])
+        file_menu.add_separator()
+        file_menu.add_command(label="Save", command=self.save_file,
+                              accelerator=SHORTCUTS["save"][1])
+        file_menu.add_command(label="Save As...", command=self.save_file_as,
+                              accelerator=SHORTCUTS["save_as"][1])
+        file_menu.add_separator()
+        file_menu.add_command(label="Exit", command=self.exit_program)
+        menubar.add_cascade(label="File", menu=file_menu)
+
+        edit_menu = tk.Menu(menubar, tearoff=False)
+        for label, event, keys in (("Undo", "<<Undo>>", "Ctrl+Z"),
+                                   ("Redo", "<<Redo>>", "Ctrl+Y"),
+                                   (None, None, None),
+                                   ("Cut", "<<Cut>>", "Ctrl+X"),
+                                   ("Copy", "<<Copy>>", "Ctrl+C"),
+                                   ("Paste", "<<Paste>>", "Ctrl+V"),
+                                   ("Select All", "<<SelectAll>>", "Ctrl+A")):
+            if label is None:
+                edit_menu.add_separator()
+            else:
+                edit_menu.add_command(label=label, accelerator=keys,
+                                      command=lambda e=event: self.edit(e))
+        menubar.add_cascade(label="Edit", menu=edit_menu)
+
+        run_menu = tk.Menu(menubar, tearoff=False)
+        run_menu.add_command(label="Compile Code", command=self.compile_code,
+                             accelerator=SHORTCUTS["compile"][1])
+        run_menu.add_command(label="Show Tokenized Code",
+                             command=self.show_tokenized_code,
+                             accelerator=SHORTCUTS["tokens"][1])
+        run_menu.add_separator()
+        run_menu.add_command(label="Execute Code", command=self.execute_code,
+                             accelerator=SHORTCUTS["execute"][1])
+        menubar.add_cascade(label="Run", menu=run_menu)
+
+        help_menu = tk.Menu(menubar, tearoff=False)
+        help_menu.add_command(label="IOL Quick Reference",
+                              command=self.show_quick_reference)
+        help_menu.add_command(label=f"About {IDE_NAME}", command=self.show_about)
+        menubar.add_cascade(label="Help", menu=help_menu)
+
+        self.root.config(menu=menubar)
+
     def create_toolbar(self):
-        """Builds the toolbar with the four main buttons."""
         toolbar = tk.Frame(self.root, bd=1, relief=tk.RAISED)
         toolbar.pack(side=tk.TOP, fill=tk.X)
-
-        tk.Button(toolbar, text="Open File", command=self.open_file).pack(side=tk.LEFT, padx=2, pady=2)
-        tk.Button(toolbar, text="New File", command=self.new_file).pack(side=tk.LEFT, padx=2, pady=2)
-        tk.Button(toolbar, text="Compile Code", command=self.compile_code).pack(side=tk.LEFT, padx=(12, 2), pady=2)
-        tk.Button(toolbar, text="Show Tokenized Code", command=self.show_tokenized_code).pack(side=tk.LEFT, padx=2, pady=2)
+        buttons = (("New File", self.new_file, 2),
+                   ("Open File", self.open_file, 2),
+                   ("Save", self.save_file, 2),
+                   ("Save As", self.save_file_as, 2),
+                   ("Compile Code (F7)", self.compile_code, 14),
+                   ("Show Tokenized Code (F8)", self.show_tokenized_code, 2),
+                   ("Execute Code (F5)", self.execute_code, 2))
+        for text, command, left_gap in buttons:
+            tk.Button(toolbar, text=text, command=command).pack(
+                side=tk.LEFT, padx=(left_gap, 2), pady=2)
 
     def create_status_bar(self):
-        """Builds the status bar shown at the bottom of the window."""
-        self.status_bar = tk.Label(self.root, text=" Ready", anchor=tk.W, bd=1, relief=tk.SUNKEN)
-        self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+        status = tk.Frame(self.root, bd=1, relief=tk.SUNKEN)
+        status.pack(side=tk.BOTTOM, fill=tk.X)
+        self.status_bar = tk.Label(status, text=" Ready", anchor=tk.W)
+        self.status_bar.pack(side=tk.LEFT)
+        self.cursor_label = tk.Label(status, text="Ln 1, Col 1 ", anchor=tk.E)
+        self.cursor_label.pack(side=tk.RIGHT)
 
     def create_main_area(self):
-        """Builds the editor, output panels, and console using resizable panes."""
-        # Whole area: top half above, console below
-        main_area = ttk.PanedWindow(self.root, orient=tk.VERTICAL)
-        main_area.pack(fill=tk.BOTH, expand=True)
+        main_area = ttk.PanedWindow(self.root, orient=tk.HORIZONTAL)
+        main_area.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
 
-        # Top half: editor on the left, output panels on the right
-        top_half = ttk.PanedWindow(main_area, orient=tk.HORIZONTAL)
+        left_side = ttk.PanedWindow(main_area, orient=tk.VERTICAL)
 
-        # Right side: tokenized code on top, table of variables below
-        right_side = ttk.PanedWindow(top_half, orient=tk.VERTICAL)
+        # Code editor in a tab labelled with the file name
+        self.editor_tabs = ttk.Notebook(left_side)
+        self.editor_panel = EditorPanel(self.editor_tabs,
+                                        on_change=self.editor_changed)
+        self.editor_tabs.add(self.editor_panel, text="")
+        self.editor_panel.text.bind("<<Modified>>",
+                                    lambda event: self.update_titles())
 
-        self.editor_panel = EditorPanel(top_half)
-        self.token_panel = TokenPanel(right_side)
-        self.variable_panel = VariablePanel(right_side)
-        self.console_panel = ConsolePanel(main_area)
+        # Console and tokenized code share the bottom area
+        self.output_tabs = ttk.Notebook(left_side)
+        self.console_panel = ConsolePanel(self.output_tabs)
+        self.token_panel = TokenPanel(self.output_tabs)
+        self.output_tabs.add(self.console_panel, text="  Console  ")
+        self.output_tabs.add(self.token_panel, text="  Tokenized Code  ")
 
-        right_side.add(self.token_panel, weight=1)
-        right_side.add(self.variable_panel, weight=1)
+        left_side.add(self.editor_tabs, weight=3)
+        left_side.add(self.output_tabs, weight=2)
 
-        top_half.add(self.editor_panel, weight=3)
-        top_half.add(right_side, weight=2)
+        self.variable_panel = VariablePanel(main_area)
 
-        main_area.add(top_half, weight=3)
-        main_area.add(self.console_panel, weight=1)
+        main_area.add(left_side, weight=4)
+        main_area.add(self.variable_panel, weight=1)
+
+        # Start with the editor taking about 60% of the height
+        def place_divider():
+            left_side.update_idletasks()
+            left_side.sashpos(0, int(left_side.winfo_height() * 0.6))
+        self.root.after(50, place_divider)
+
+    def bind_shortcuts(self):
+        actions = {"new": self.new_file, "open": self.open_file,
+                   "save": self.save_file, "save_as": self.save_file_as,
+                   "compile": self.compile_code,
+                   "tokens": self.show_tokenized_code,
+                   "execute": self.execute_code}
+        for action, (sequences, _) in SHORTCUTS.items():
+            for sequence in sequences:
+                handler = self.shortcut_handler(actions[action])
+                # Also bound on the editor itself, so the text box's own key
+                # bindings (Ctrl+T = swap letters, Ctrl+O = new line) do not
+                # run as well.
+                self.editor_panel.text.bind(sequence, handler)
+                self.root.bind_all(sequence, handler)
+
+    @staticmethod
+    def shortcut_handler(action):
+        def handler(_event=None):
+            action()
+            return "break"
+        return handler
 
     # ------------------------------------------------------------------
-    # Button actions
+    # Titles and status
     # ------------------------------------------------------------------
 
-    def open_file(self):
-        """
-        Open File: lets the user pick an .iol file and loads it into the editor.
-        The loaded content replaces whatever is in the editor.
-        """
-        path = filedialog.askopenfilename(title="Open File", filetypes=IOL_FILE_TYPES)
-        if not path:
-            return  # user cancelled
+    def display_name(self):
+        """File name shown in the tab and the title bar."""
+        if self.current_file:
+            return os.path.basename(self.current_file)
+        return self.untitled_name
 
-        try:
-            content = self.read_file(path)
-        except FileNotFoundError:
-            self.show_error(f"File not found:\n{path}")
-            return
-        except (OSError, UnicodeDecodeError) as error:
-            self.show_error(f"Unable to read file:\n{path}\n{error}")
-            return
+    def update_titles(self):
+        star = "*" if self.editor_panel.is_modified() else ""
+        self.editor_tabs.tab(self.editor_panel,
+                             text=f"  {self.display_name()}{star}  ")
+        self.root.title(f"{IDE_NAME} - {self.display_name()}{star}")
 
-        self.editor_panel.set_text(content)
-        self.current_file = path
-        self.last_result = None  # previous compile result no longer matches the editor
-        self.root.title(f"IOL Compiler - {os.path.basename(path)}")
-        self.set_status(f"Opened {path}")
+    def set_status(self, message):
+        self.status_bar.config(text=" " + message)
+
+    def editor_changed(self):
+        line, column = self.editor_panel.cursor_position()
+        self.cursor_label.config(text=f"Ln {line}, Col {column} ")
+
+    def edit(self, virtual_event):
+        self.editor_panel.text.focus_set()
+        self.editor_panel.text.event_generate(virtual_event)
+        self.editor_panel.changed()
+
+    # ------------------------------------------------------------------
+    # File menu
+    # ------------------------------------------------------------------
+
+    def next_untitled_name(self):
+        """untitled1.iol, untitled2.iol, ... (one that does not exist yet)."""
+        number = 1
+        while os.path.exists(os.path.join(
+                self.workspace, f"{DEFAULT_BASENAME}{number}{SOURCE_EXTENSION}")):
+            number += 1
+        return f"{DEFAULT_BASENAME}{number}{SOURCE_EXTENSION}"
+
+    def confirm_discard(self):
+        """Asks to save unsaved changes. Returns False if the user cancels."""
+        if not self.editor_panel.is_modified():
+            return True
+        answer = messagebox.askyesnocancel(
+            IDE_NAME, f"Save changes to {self.display_name()}?",
+            parent=self.root)
+        if answer is None:
+            return False
+        if answer:
+            return self.save_file()
+        return True
+
+    def reset_results(self):
+        self.last_result = None
+        self.compiled_code = None
+        self.lexed_code = None
+        self.variable_panel.clear()
+        self.token_panel.show_tokens([])
 
     def new_file(self):
-        """
-        New File: clears the editor for new code.
-        Asks to save the current content first if the editor is not empty.
-        """
-        if self.editor_panel.get_text().strip() != "":
-            # Returns True (Yes), False (No), or None (Cancel)
-            answer = messagebox.askyesnocancel("New File", "Save the current code before creating a new file?")
-            if answer is None:
-                return
-            if answer is True and not self.save_file():
-                return  # save was cancelled or failed, keep the current code
-
-        self.editor_panel.clear()
+        if not self.confirm_discard():
+            return
         self.current_file = None
-        self.last_result = None
-        self.root.title("IOL Compiler - Untitled")
-        self.set_status("New file")
+        self.untitled_name = self.next_untitled_name()
+        self.editor_panel.clear()
+        self.reset_results()
+        self.update_titles()
+        self.set_status(f"New file {self.untitled_name}")
 
-    def compile_code(self):
-        """
-        Compile Code: runs the Scanner on the current editor text, sends the
-        results to the console and variable table, and writes the .tkn file.
-        """
-        # Always use what is in the editor right now
-        source_code = self.editor_panel.get_text()
-
-        if source_code.strip() == "":
-            messagebox.showwarning("Compile Code", "The editor is empty. Open a file or type some code first.")
+    def open_file(self):
+        if not self.confirm_discard():
+            return
+        path = filedialog.askopenfilename(
+            parent=self.root, title="Open File", filetypes=IOL_FILE_TYPES,
+            initialdir=self.workspace)
+        if not path:
+            return  # user cancelled
+        try:
+            with open(path, "r", encoding="utf-8") as file:
+                content = file.read()
+        except (OSError, UnicodeDecodeError) as error:
+            messagebox.showerror("Error", f"Unable to read file:\n{path}\n"
+                                          f"{error}", parent=self.root)
             return
 
-        self.last_result = self.scanner.analyze(source_code)
+        self.current_file = os.path.normpath(os.path.abspath(path))
+        self.workspace = os.path.dirname(self.current_file)
+        self.editor_panel.set_text(content)
+        self.reset_results()
+        self.update_titles()
+        self.set_status(f"Opened {self.current_file}")
 
-        self.console_panel.show_result(self.last_result.errors)
-        self.variable_panel.show_variables(self.last_result.variables)
-        self.token_panel.show_tokens([])  # clear old tokens until Show Tokenized Code is clicked
-
-        self.write_token_file(self.last_result.tokens)
-
-    def show_tokenized_code(self):
-        """Show Tokenized Code: displays the tokens from the last compile."""
-        if self.last_result is None:
-            messagebox.showinfo("Show Tokenized Code", "Compile the code first.")
-            return
-        self.token_panel.show_tokens(self.last_result.tokens)
-
-    # ------------------------------------------------------------------
-    # File helpers
-    # ------------------------------------------------------------------
-
-    def read_file(self, path):
-        """Reads a whole text file and returns its content."""
-        with open(path, "r", encoding="utf-8") as file:
-            return file.read()
-
-    def write_file(self, path, text):
-        """Writes text to a file, replacing its old content."""
-        with open(path, "w", encoding="utf-8") as file:
-            file.write(text)
+    def write_source_file(self, path):
+        try:
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(self.editor_panel.get_text())
+        except OSError as error:
+            messagebox.showerror("Error", f"Unable to save file:\n{path}\n"
+                                          f"{error}", parent=self.root)
+            return False
+        self.current_file = os.path.normpath(os.path.abspath(path))
+        self.workspace = os.path.dirname(self.current_file)
+        self.editor_panel.set_modified(False)
+        self.update_titles()
+        self.set_status(f"Saved {self.current_file}")
+        return True
 
     def save_file(self):
         """
-        Saves the editor content to an .iol file chosen by the user.
-        Returns True if the file was saved, False if cancelled or failed.
+        Save: to the same file if it was opened or saved before; new code is
+        saved with the default filename (untitledN.iol) in the current folder.
+        Returns True if saved.
         """
-        path = filedialog.asksaveasfilename(title="Save File", defaultextension=".iol", filetypes=IOL_FILE_TYPES)
-        if not path:
-            return False
+        if self.current_file:
+            return self.write_source_file(self.current_file)
 
-        try:
-            self.write_file(path, self.editor_panel.get_text())
-        except OSError as error:
-            self.show_error(f"Unable to save file:\n{path}\n{error}")
+        path = os.path.join(self.workspace, self.untitled_name)
+        if os.path.exists(path):  # never overwrite another file silently
+            self.untitled_name = self.next_untitled_name()
+            path = os.path.join(self.workspace, self.untitled_name)
+        if not self.write_source_file(path):
             return False
-
-        self.set_status(f"Saved {path}")
+        self.console_panel.write(
+            f"Saved new code as {self.current_file} (default filename). Use "
+            f"Save As to choose another name.\n", "info")
         return True
 
-    def write_token_file(self, tokens):
+    def save_file_as(self):
+        """Save As: to a new file whose name the user chooses."""
+        path = filedialog.asksaveasfilename(
+            parent=self.root, title="Save As", defaultextension=SOURCE_EXTENSION,
+            filetypes=IOL_FILE_TYPES, initialdir=self.workspace,
+            initialfile=self.display_name())
+        if not path:
+            return False
+        if not path.lower().endswith(SOURCE_EXTENSION):
+            path += SOURCE_EXTENSION
+        return self.write_source_file(path)
+
+    def exit_program(self):
+        if self.confirm_discard():
+            self.root.destroy()
+
+    # ------------------------------------------------------------------
+    # Run menu
+    # ------------------------------------------------------------------
+
+    def source_path(self):
+        """The .iol path; the .tkn file is written next to it."""
+        return self.current_file or os.path.join(self.workspace,
+                                                 self.untitled_name)
+
+    def compile_code(self, for_execution=False):
         """
-        Writes the token stream to a .tkn file.
-        Opened file "sample.iol" produces "sample.tkn" in the same folder.
-        A new, unsaved file produces "untitled.tkn" in the program folder.
+        Compile Code: lexical analysis (.tkn file), then syntax analysis and
+        static semantics. Returns True if there are no errors.
         """
-        if self.current_file is not None:
-            base_name = os.path.splitext(self.current_file)[0]
-            token_path = base_name + ".tkn"
+        code = self.editor_panel.get_text()
+        try:
+            result = compiler.compile_code(code, self.source_path())
+        except OSError as error:
+            messagebox.showerror("Error", f"Unable to write the token file:\n"
+                                          f"{error}", parent=self.root)
+            return False
+
+        self.last_result = result
+        self.lexed_code = code
+        self.compiled_code = code if result.ok else None
+
+        self.output_tabs.select(self.console_panel)
+        self.console_panel.show_compile_result(result, self.display_name(),
+                                               for_execution)
+        self.variable_panel.show_variables(result.lex_result.variables)
+        self.token_panel.show_tokens([])  # cleared until Show Tokenized Code
+        self.editor_panel.mark_error_lines(error.line for error in result.errors)
+
+        if result.ok:
+            self.set_status("Compiled with no errors. Token file: "
+                            f"{result.token_file}")
         else:
-            token_path = os.path.abspath("untitled.tkn")
+            self.set_status(f"Compile failed: {len(result.errors)} error(s)")
+        return result.ok
+
+    def show_tokenized_code(self):
+        """Show Tokenized Code: shows the .tkn token stream of the editor's code."""
+        code = self.editor_panel.get_text()
+        if self.last_result is None or self.lexed_code != code:
+            # Not compiled yet, or edited since: run lexical analysis again.
+            try:
+                self.last_result = compiler.run_lexical_analysis(
+                    code, self.source_path())
+            except OSError as error:
+                messagebox.showerror("Error", f"Unable to write the token "
+                                              f"file:\n{error}", parent=self.root)
+                return
+            self.lexed_code = code
+            self.compiled_code = None
+            self.variable_panel.show_variables(
+                self.last_result.lex_result.variables)
 
         try:
-            self.write_file(token_path, self.build_token_stream(tokens))
+            with open(self.last_result.token_file, "r", encoding="utf-8") as file:
+                stream_text = file.read()
         except OSError as error:
-            self.show_error(f"Unable to write token file:\n{token_path}\n{error}")
+            messagebox.showerror("Error", f"Unable to read the token file:\n"
+                                          f"{error}", parent=self.root)
             return
+        self.token_panel.show_token_stream(self.last_result.token_file,
+                                           stream_text)
+        self.output_tabs.select(self.token_panel)
+        self.set_status(f"Showing {self.last_result.token_file}")
 
-        self.set_status(f"Compiled. Token file saved to {token_path}")
-
-    def build_token_stream(self, tokens):
+    def execute_code(self):
         """
-        Converts the token list to text. Each lexeme is replaced by its token
-        name, and tokens stay on the same line number as in the source code.
-
-        Example: source line "DEFINE x INTO" becomes "DEFINE IDENT INTO".
+        Execute Code: runs the code only if it compiled with no errors. Code
+        that was not compiled yet (or was edited since) is compiled first.
         """
-        lines = []  # each item is the list of token names on one line
+        code = self.editor_panel.get_text()
+        if self.compiled_code != code:
+            if not self.compile_code(for_execution=True):
+                self.console_panel.write("\nExecution cancelled: the code must "
+                                         "compile with no errors first.\n",
+                                         "error")
+                return
+        else:
+            self.output_tabs.select(self.console_panel)
+            self.console_panel.clear()
+            self.console_panel.write(ConsolePanel.success_message(
+                self.display_name(), True) + "\n", "success")
 
-        for token in tokens:
-            # Add empty lines until the token's line exists, keeping blank lines
-            while len(lines) < token.line:
-                lines.append([])
-            lines[token.line - 1].append(token.type)
-
-        text_lines = []
-        for line_tokens in lines:
-            text_lines.append(" ".join(line_tokens))
-
-        return "\n".join(text_lines) + "\n"
+        self.variable_panel.show_variables(
+            self.last_result.lex_result.variables)
+        self.console_panel.start_execution()
+        self.set_status("Running ...")
+        try:
+            run_program(self.last_result.program, ConsoleIO(self))
+        except IOLRuntimeError as error:
+            self.console_panel.end_execution(error)
+            self.editor_panel.mark_error_lines([error.line])
+            self.set_status("Program terminated with a runtime error")
+            return
+        except RecursionError:
+            self.console_panel.end_execution("Runtime error: an expression "
+                                             "is nested too deeply")
+            self.set_status("Program terminated with a runtime error")
+            return
+        self.console_panel.end_execution()
+        self.set_status("Program terminated successfully")
 
     # ------------------------------------------------------------------
-    # Message helpers
+    # Help menu
     # ------------------------------------------------------------------
 
-    def show_error(self, message):
-        """Shows an error dialog."""
-        messagebox.showerror("Error", message)
+    def show_quick_reference(self):
+        window = tk.Toplevel(self.root)
+        window.title(f"{IDE_NAME} - IOL Quick Reference")
+        text = tk.Text(window, width=76, height=19, font=("Consolas", 11),
+                       padx=10, pady=10)
+        text.insert("1.0", QUICK_REFERENCE)
+        text.config(state=tk.DISABLED)
+        text.pack(fill=tk.BOTH, expand=True)
 
-    def set_status(self, message):
-        """Updates the status bar text."""
-        self.status_bar.config(text=" " + message)
+    def show_about(self):
+        messagebox.showinfo(
+            f"About {IDE_NAME}",
+            f"{IDE_NAME}\nCompiler and IDE for the Integer-Oriented Language "
+            f"(IOL)\n\nCMSC 129 Programming Project\nApolinario, De Arce, "
+            f"Manalo, Pena", parent=self.root)
+
+
+def use_sharp_text_on_windows():
+    """Avoids blurry text on Windows screens with display scaling."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except (AttributeError, OSError):
+            pass
 
 
 def main():
-    """Starts the program and opens the compiler UI."""
+    """Starts the program and opens the IDE."""
+    use_sharp_text_on_windows()
     root = tk.Tk()
     MainWindow(root)
     root.mainloop()
