@@ -16,6 +16,21 @@ use belong to later compiler phases.
 from lex_data import LexError, LexResult, Token, Variable
 
 
+# Only the ASCII letters and digits of the IOL EBNF count. Python's
+# str.isalpha()/isdigit() also accept letters like "é" and digits like "²",
+# which IOL does not allow (and int("²") would fail later).
+LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+DIGITS = frozenset("0123456789")
+
+
+def is_letter(character):
+    return character in LETTERS
+
+
+def is_digit(character):
+    return character in DIGITS
+
+
 KEYWORDS = {
     "IOL",
     "LOI",
@@ -53,11 +68,11 @@ class Scanner:
                     position += 1
                     continue
 
-                if character.isalpha():
+                if is_letter(character):
                     start = position
                     position += 1
                     while position < len(line) and (
-                        line[position].isalpha() or line[position].isdigit()
+                        is_letter(line[position]) or is_digit(line[position])
                     ):
                         position += 1
 
@@ -72,18 +87,18 @@ class Scanner:
                     tokens.append(Token(token_type, lexeme, line_number))
                     continue
 
-                if character.isdigit():
+                if is_digit(character):
                     start = position
                     position += 1
-                    while position < len(line) and line[position].isdigit():
+                    while position < len(line) and is_digit(line[position]):
                         position += 1
 
                     # An identifier must begin with a letter. A digit
                     # immediately followed by letters is one invalid lexeme,
                     # not a valid integer followed by an identifier.
-                    if position < len(line) and line[position].isalpha():
+                    if position < len(line) and is_letter(line[position]):
                         while position < len(line) and (
-                            line[position].isalpha() or line[position].isdigit()
+                            is_letter(line[position]) or is_digit(line[position])
                         ):
                             position += 1
                         lexeme = line[start:position]
