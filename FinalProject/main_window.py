@@ -37,14 +37,16 @@ IOL_FILE_TYPES = [("IOL source files", "*.iol"), ("All files", "*.*")]
 DEFAULT_BASENAME = "untitled"
 
 # action -> (key sequences, text shown in the menu)
+# Letter keys are bound in both cases: with Caps Lock on, Tk reports Ctrl+S as
+# <Control-S> and Ctrl+Shift+S as <Control-Shift-s>.
 SHORTCUTS = {
-    "new": (("<Control-n>",), "Ctrl+N"),
-    "open": (("<Control-o>",), "Ctrl+O"),
-    "save": (("<Control-s>",), "Ctrl+S"),
-    "save_as": (("<Control-S>",), "Ctrl+Shift+S"),
-    "compile": (("<F7>", "<Control-b>"), "F7 / Ctrl+B"),
-    "tokens": (("<F8>", "<Control-t>"), "F8 / Ctrl+T"),
-    "execute": (("<F5>", "<Control-r>"), "F5 / Ctrl+R"),
+    "new": (("<Control-n>", "<Control-N>"), "Ctrl+N"),
+    "open": (("<Control-o>", "<Control-O>"), "Ctrl+O"),
+    "save": (("<Control-s>", "<Control-S>"), "Ctrl+S"),
+    "save_as": (("<Control-Shift-S>", "<Control-Shift-s>"), "Ctrl+Shift+S"),
+    "compile": (("<F7>", "<Control-b>", "<Control-B>"), "F7 / Ctrl+B"),
+    "tokens": (("<F8>", "<Control-t>", "<Control-T>"), "F8 / Ctrl+T"),
+    "execute": (("<F5>", "<Control-r>", "<Control-R>"), "F5 / Ctrl+R"),
 }
 
 QUICK_REFERENCE = """IOL - Integer-Oriented Language (quick reference)
@@ -327,7 +329,9 @@ class MainWindow:
         if not path:
             return  # user cancelled
         try:
-            with open(path, "r", encoding="utf-8") as file:
+            # utf-8-sig also reads files that Notepad saved as "UTF-8 with
+            # BOM"; the BOM would otherwise be an invisible ERR_LEX character.
+            with open(path, "r", encoding="utf-8-sig") as file:
                 content = file.read()
         except (OSError, UnicodeDecodeError) as error:
             messagebox.showerror("Error", f"Unable to read file:\n{path}\n"
@@ -515,8 +519,8 @@ class MainWindow:
         messagebox.showinfo(
             f"About {IDE_NAME}",
             f"{IDE_NAME}\nCompiler and IDE for the Integer-Oriented Language "
-            f"(IOL)\n\nCMSC 129 Programming Project\nApolinario, De Arce, "
-            f"Manalo, Pena", parent=self.root)
+            f"(IOL)\n\nCMSC 129 Final Project\nApolinario, De Arce, "
+            f"Manalo, Peña", parent=self.root)
 
 
 def use_sharp_text_on_windows():

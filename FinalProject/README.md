@@ -46,6 +46,7 @@ FinalProject/
 ├── test_ui_variable_panel.py
 ├── test_compiler.py       tests for .tkn, parser, type checks
 ├── test_interpreter.py    tests for execution
+├── test_main_window.py    tests for shortcuts and opening files
 ├── test.iol               handout sample code (exactly as in the PDF)
 ├── test_with_input.iol    handout sample + the missing BEG num
 ├── arithmetic.iol, error_*.iol   more samples

@@ -38,10 +38,15 @@ changes. Only one file is open at a time; New and Open ask to save first.
 **FLOPOL** program". We think this is left over from an older spec and treated
 it as IOL.
 
-**R7. Please test by hand:** the real Open / Save As dialogs and the "Save
-changes?" prompt on New / Open / closing the window. Our checks covered
-compile, execute, the shortcuts and Save with the default name, but not
-clicking through the Windows file dialogs.
+**R7. Tested with real key presses (Dec 2, 2026).** A script drove the real
+window with Windows keyboard events, with Caps Lock off and on: New, Open,
+Save, Save As, Compile, Show Tokenized Code, Execute, the BEG dialog, the
+"Save changes?" prompt and Exit (43 checks, all pass). The Windows file
+dialogs themselves were replaced by the script, so please still click through
+Open and Save As once by hand. Two bugs were found and fixed: with Caps Lock
+on, Ctrl+S opened Save As (and Ctrl+N/O/B/T/R did nothing), and files saved by
+Notepad as "UTF-8 with BOM" gave a false lexical error on line 1. Both have
+tests in `test_main_window.py`.
 
 ---
 
@@ -143,11 +148,11 @@ program with a runtime error.
 There is no 32-bit overflow: Python integers have no limit.
 
 **A6. Executable.** `build.bat` (PyInstaller 6.22, Python 3.13) builds
-`dist\IOLStudio.exe` (about 10 MB). The `.exe` opens the IDE window. Compile
-and Execute were tested from the source code, but not by clicking inside the
-`.exe`. Open `test_with_input.iol` in the `.exe` and run it once before zipping.
-`dist\` is not in git: rebuild it with `build.bat` on the laptop that makes the
-zip.
+`dist\IOLStudio.exe` (about 10 MB). The `.exe` was tested with real key
+presses: typing a program, Compile (F7), Show Tokenized Code (F8), Execute (F5)
+with the BEG dialog (12 gave 144), Save (Ctrl+S wrote `untitled1.iol` and
+`untitled1.tkn`), and closing. `dist\` is not in git: rebuild it with
+`build.bat` on the laptop that makes the zip, and run it once before zipping.
 
 **A7. ⚠ Zip name.** This is the **Final Project**, so the folder is
 `FinalProject/`. The handout's example is `Bonifacio_Rizal_PE04` (surnames +
@@ -155,8 +160,6 @@ PE number), but there is no PE number for a final project, so we used
 `Apolinario_DeArce_Manalo_Pena_FinalProject.zip`. Ask the instructor if they
 want a different suffix.
 
-**A8. Still to do for submission:** the 5-minute video, the instructor's name
-on the documentation cover page (red placeholder in `DOCUMENTATION.docx`, then
-export the PDF again from Word), and the zip. The formal documentation
+**A8. Still to do for submission:** the 5-minute video and the zip. The formal documentation
 (`DOCUMENTATION.pdf` / `.docx`) is done; each member should read their own
 section (4.1 to 4.4).
