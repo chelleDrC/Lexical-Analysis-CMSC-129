@@ -3,7 +3,7 @@
 > the Programming Project. Each member should first check their items in
 > [`REVIEW_NOTES.md`](REVIEW_NOTES.md).
 
-# PE04 IOL Studio (Programming Project)
+# IOL Studio (CMSC 129 Final Project)
 
 Compiler and IDE for the **Integer-Oriented Language (IOL)**. It builds on the
 PE02 lexical analyzer (`lex_scanner.py`, the panels and the `.tkn` writer) and
@@ -12,22 +12,25 @@ It uses Python 3 and only the standard library (Tkinter).
 
 ## Group Members & Work Distribution
 
-| Member | Part | Files | Documentation |
+| Member | Part | Files | Documentation section |
 |---|---|---|---|
-| **Richelle De Arce** | **IDE and Program Flow**: window layout, menus, shortcuts, New/Open/Save/Save As, editor tab, compile pipeline and `.tkn` file | `main_window.py`, `ui_editor_panel.py`, `compiler.py` | `DOCUMENTATION_Member1.md` |
-| **Johnric Apolinario** | **Lexical Analysis**: scanner, token data classes, Show Tokenized Code panel | `lex_scanner.py`, `lex_data.py`, `ui_token_panel.py` | `DOCUMENTATION_Member2.md` |
-| **Mark Jaily Pena** | **Syntax and Static Semantics**: recursive descent parser, type checking, error messages, Table of Variables Used | `syn_parser.py`, `syn_data.py`, `ui_variable_panel.py` | `DOCUMENTATION_Member3.md` |
-| **John Andrei Manalo** | **Program Execution**: interpreter, BEG runtime type check, console output, samples, tests, executable | `exe_interpreter.py`, `ui_console_panel.py`, `*.iol` samples, `test_*.py`, `build.bat` | `DOCUMENTATION_Member4.md` |
+| **Richelle De Arce** | **IDE and Program Flow**: window layout, menus, shortcuts, New/Open/Save/Save As, editor tab, compile pipeline and `.tkn` file | `main_window.py`, `ui_editor_panel.py`, `compiler.py` | 4.1 |
+| **Johnric Apolinario** | **Lexical Analysis**: scanner, token data classes, Show Tokenized Code panel | `lex_scanner.py`, `lex_data.py`, `ui_token_panel.py` | 4.2 |
+| **Mark Jaily Pena** | **Syntax and Static Semantics**: recursive descent parser, type checking, error messages, Table of Variables Used | `syn_parser.py`, `syn_data.py`, `ui_variable_panel.py` | 4.3 |
+| **John Andrei Manalo** | **Program Execution**: interpreter, BEG runtime type check, console output, samples, tests, executable | `exe_interpreter.py`, `ui_console_panel.py`, `*.iol` samples, `test_*.py`, `build.bat` | 4.4 |
 
 The class and method contract between the parts is in [`CONTRACT.md`](CONTRACT.md).
-The group report draft is [`DOCUMENTATION.md`](DOCUMENTATION.md).
+The formal documentation is [`DOCUMENTATION.pdf`](DOCUMENTATION.pdf) (editable copy:
+[`DOCUMENTATION.docx`](DOCUMENTATION.docx)). It covers the design, each member's part
+with code screenshots and short plain-language explanations, the user manual,
+testing, and design decisions. Its pictures are in `documentation_images/`.
 
 ## File Structure
 
-All program files sit together in the PE04 folder, next to the main program file.
+All program files sit together in the FinalProject folder, next to the main program file.
 
 ```
-PE04/
+FinalProject/
 ├── main_window.py         Richelle - IDE window, menus, shortcuts, main()
 ├── ui_editor_panel.py     Richelle - code editor (line numbers, colors)
 ├── compiler.py            Richelle - compile pipeline, .tkn write/read
@@ -47,7 +50,9 @@ PE04/
 ├── test_with_input.iol    handout sample + the missing BEG num
 ├── arithmetic.iol, error_*.iol   more samples
 ├── build.bat              builds dist\IOLStudio.exe
-└── README.md, CONTRACT.md, DOCUMENTATION.md, REVIEW_NOTES.md
+├── DOCUMENTATION.pdf / .docx   formal documentation
+├── documentation_images/  screenshots and code pictures used in it
+└── README.md, CONTRACT.md, REVIEW_NOTES.md
 ```
 
 ## Running
@@ -82,5 +87,5 @@ Output: `dist\IOLStudio.exe`
 
 ## Submission Archive
 
-**`Apolinario_DeArce_Manalo_Pena_PE04.zip`**, which holds the project folder,
+**`Apolinario_DeArce_Manalo_Pena_FinalProject.zip`**, which holds the project folder,
 `dist\IOLStudio.exe`, the documentation (PDF/DOCX) and the 5-minute video.

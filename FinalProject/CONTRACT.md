@@ -1,4 +1,4 @@
-# PE04 Contract
+# Final Project Contract
 
 All source files are in the same folder as `main_window.py`, with no subfolders.
 File prefixes: `ui_` for window panels, `lex_` for lexical analysis, `syn_` for

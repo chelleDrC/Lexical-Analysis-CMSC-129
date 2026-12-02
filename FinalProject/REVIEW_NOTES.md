@@ -1,4 +1,4 @@
-# PE04 Review Notes: Assumptions to Double-Check
+# Final Project Review Notes: Assumptions to Double-Check
 
 When the handout was unclear, we picked one reading and implemented it. Each
 item says what is unclear, what the code does now, and where to change it.
@@ -149,11 +149,14 @@ and Execute were tested from the source code, but not by clicking inside the
 `dist\` is not in git: rebuild it with `build.bat` on the laptop that makes the
 zip.
 
-**A7. Folder and PE number.** We assumed this is **PE04** (after PE02 and
-PE03), so the folder is `PE04/` and the zip is
-`Apolinario_DeArce_Manalo_Pena_PE04.zip`. Rename both if the number is
-different.
+**A7. ⚠ Zip name.** This is the **Final Project**, so the folder is
+`FinalProject/`. The handout's example is `Bonifacio_Rizal_PE04` (surnames +
+PE number), but there is no PE number for a final project, so we used
+`Apolinario_DeArce_Manalo_Pena_FinalProject.zip`. Ask the instructor if they
+want a different suffix.
 
-**A8. Still to do for submission:** the member documentation files
-(`DOCUMENTATION_Member1-4.md`), turning `DOCUMENTATION.md` into a PDF with
-screenshots, and the 5-minute video.
+**A8. Still to do for submission:** the 5-minute video, the instructor's name
+on the documentation cover page (red placeholder in `DOCUMENTATION.docx`, then
+export the PDF again from Word), and the zip. The formal documentation
+(`DOCUMENTATION.pdf` / `.docx`) is done; each member should read their own
+section (4.1 to 4.4).
