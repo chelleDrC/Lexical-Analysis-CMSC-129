@@ -1,13 +1,14 @@
 """
-ui_variable_panel.py (Member D: Mark Jaily Pena)
+ui_variable_panel.py (Mark Jaily Pena)
 
-Table of variables panel for the IOL compiler UI.
-Displays a table listing declared identifiers and their corresponding data types
-(e.g., INT or STR) with guaranteed duplicate suppression.
+Table of Variables Used for the IOL IDE.
+Lists each declared variable once: its name, data type (INT or STR) and,
+while the program runs, its current value.
 
 Shared contract:
     MainWindow uses: VariablePanel(parent)
-    MainWindow calls: show_variables(variables)
+    MainWindow calls: show_variables(variables) after each compile
+                      set_value(name, type, value) while the program runs
 """
 
 import tkinter as tk
@@ -15,40 +16,36 @@ from tkinter import ttk
 
 
 class VariablePanel(tk.LabelFrame):
-    """UI panel that displays a table of variables (identifier name and type)."""
+    """UI panel that displays the table of variables."""
 
     def __init__(self, parent):
-        """Initializes the table of variables panel with a Treeview and scrollbar."""
-        super().__init__(parent, text="Table of Variables")
+        super().__init__(parent, text="Table of Variables Used")
 
-        # Scrollbar for viewing lists of variables
         self.scrollbar = ttk.Scrollbar(self, orient=tk.VERTICAL)
         self.scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
-        # Treeview table with two columns: Variable Name and Data Type
         self.table = ttk.Treeview(
             self,
-            columns=("name", "type"),
+            columns=("name", "type", "value"),
             show="headings",
             selectmode="browse",
             yscrollcommand=self.scrollbar.set,
         )
         self.scrollbar.config(command=self.table.yview)
 
-        # Configure column headings
         self.table.heading("name", text="Variable Name", anchor=tk.W)
         self.table.heading("type", text="Data Type", anchor=tk.CENTER)
+        self.table.heading("value", text="Value", anchor=tk.W)
 
-        # Configure column widths and alignments
-        self.table.column("name", width=140, minwidth=80, anchor=tk.W)
-        self.table.column("type", width=90, minwidth=60, anchor=tk.CENTER)
+        self.table.column("name", width=120, minwidth=80, anchor=tk.W)
+        self.table.column("type", width=80, minwidth=60, anchor=tk.CENTER)
+        self.table.column("value", width=160, minwidth=60, anchor=tk.W)
 
         self.table.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
     def show_variables(self, variables):
         """
-        Populates the variable table with the provided variables.
-        Replaces existing entries and prevents duplicate identifier names.
+        Replaces the table content with the given variables, each name once.
 
         Args:
             variables: List of Variable objects (each having .name and .type)
@@ -77,7 +74,19 @@ class VariablePanel(tk.LabelFrame):
             # Ensure each identifier appears only once (no duplicates)
             if var_name and var_name not in seen_names:
                 seen_names.add(var_name)
-                self.table.insert("", tk.END, values=(var_name, var_type))
+                self.table.insert("", tk.END, iid=var_name,
+                                  values=(var_name, var_type, ""))
+
+    def set_value(self, name, var_type, value):
+        """Shows the current value of a variable (adds its row if missing)."""
+        shown = f'"{value}"' if var_type == "STR" else str(value)
+        if self.table.exists(name):
+            self.table.item(name, values=(name, var_type, shown))
+        else:
+            self.table.insert("", tk.END, iid=name,
+                              values=(name, var_type, shown))
+        self.table.selection_set(name)
+        self.table.see(name)
 
     def clear(self):
         """Clears all rows from the variable table."""
@@ -85,16 +94,19 @@ class VariablePanel(tk.LabelFrame):
             self.table.delete(row)
 
     def get_variables(self):
-        """
-        Returns the list of (name, type) tuples currently shown in the table.
-        Useful for verification and automated tests.
-        """
+        """Returns the (name, type) pairs shown in the table, for the tests."""
         result = []
         for row_id in self.table.get_children():
             values = self.table.item(row_id, "values")
             if values:
                 result.append((values[0], values[1]))
         return result
+
+    def get_value(self, name):
+        """Returns the value text shown for a variable ("" if none)."""
+        if not self.table.exists(name):
+            return None
+        return self.table.item(name, "values")[2]
 
     def count(self):
         """Returns the number of unique variables currently in the table."""
