@@ -8,8 +8,10 @@ coloring and red highlighting of the lines that have errors.
 import re
 import tkinter as tk
 import tkinter.font as tkfont
+from tkinter import ttk
 
 from lex_scanner import KEYWORDS
+from ui_theme import COLORS
 
 EDITOR_FONT = ("Consolas", 12)
 INT_LIT_PATTERN = re.compile(r"[0-9]+\Z")
@@ -21,7 +23,7 @@ class LineNumbers(tk.Canvas):
 
     def __init__(self, parent, text_widget):
         super().__init__(parent, width=44, highlightthickness=0,
-                         background="#f0f1f3")
+                         background=COLORS["blue_lighter"])
         self.text_widget = text_widget
 
     def redraw(self):
@@ -31,7 +33,8 @@ class LineNumbers(tk.Canvas):
             info = self.text_widget.dlineinfo(index)
             if info is None:
                 break
-            self.create_text(38, info[1], anchor="ne", fill="#8a8f98",
+            self.create_text(38, info[1], anchor="ne",
+                             fill=COLORS["muted"],
                              text=index.split(".")[0], font=EDITOR_FONT)
             index = self.text_widget.index(f"{index}+1line")
             if self.text_widget.compare(index, "==", "end"):
@@ -42,21 +45,38 @@ class EditorPanel(tk.Frame):
 
     def __init__(self, parent, on_change=None):
         """on_change(): called after every edit or cursor move."""
-        super().__init__(parent)
+        super().__init__(parent, background=COLORS["surface"])
         self.on_change = on_change
         self.highlight_job = None
         self.marked_text = None   # editor text when the error lines were marked
 
         self.text = tk.Text(self, font=EDITOR_FONT, undo=True, maxundo=-1,
                             wrap=tk.NONE, height=22, padx=6, pady=4,
-                            relief=tk.FLAT)
+                            relief=tk.FLAT,
+                            background=COLORS["editor"],
+                            foreground=COLORS["text"],
+                            insertbackground=COLORS["blue"],
+                            selectbackground="#CFE0FF",
+                            selectforeground=COLORS["navy"],
+                            highlightthickness=1,
+                            highlightbackground=COLORS["border"],
+                            highlightcolor=COLORS["blue"],
+                            borderwidth=0)
         # A tab is 4 spaces wide
         tab_width = tkfont.Font(font=self.text.cget("font")).measure("    ")
         self.text.config(tabs=(tab_width,))
         self.line_numbers = LineNumbers(self, self.text)
-        y_scroll = tk.Scrollbar(self, command=self.text.yview)
-        x_scroll = tk.Scrollbar(self, orient=tk.HORIZONTAL,
-                                command=self.text.xview)
+        y_scroll = ttk.Scrollbar(
+            self,
+            command=self.text.yview,
+            style="IOL.Vertical.TScrollbar",
+        )
+        x_scroll = ttk.Scrollbar(
+            self,
+            orient=tk.HORIZONTAL,
+            command=self.text.xview,
+            style="IOL.Horizontal.TScrollbar",
+        )
         self.text.config(yscrollcommand=lambda *args: self.on_scroll(
             y_scroll, *args), xscrollcommand=x_scroll.set)
 
@@ -67,11 +87,11 @@ class EditorPanel(tk.Frame):
         self.rowconfigure(0, weight=1)
         self.columnconfigure(1, weight=1)
 
-        self.text.tag_configure("keyword", foreground="#0b57d0",
+        self.text.tag_configure("keyword", foreground=COLORS["blue"],
                                 font=EDITOR_FONT + ("bold",))
-        self.text.tag_configure("number", foreground="#b45309")
-        self.text.tag_configure("bad", foreground="#b00020", underline=True)
-        self.text.tag_configure("error_line", background="#fde2e2")
+        self.text.tag_configure("number", foreground=COLORS["warning"])
+        self.text.tag_configure("bad", foreground=COLORS["error"], underline=True)
+        self.text.tag_configure("error_line", background="#FFF0F0")
         self.text.tag_raise("sel")
 
         for sequence in ("<KeyRelease>", "<ButtonRelease>", "<Configure>",

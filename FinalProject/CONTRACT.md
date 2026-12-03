@@ -1,6 +1,8 @@
 # Final Project Contract
 
 All source files are in the same folder as `main_window.py`, with no subfolders.
+`ui_theme.py` provides the shared UI palette, font selection, and rounded
+surfaces used by the window panels.
 File prefixes: `ui_` for window panels, `lex_` for lexical analysis, `syn_` for
 syntax/static semantics, `exe_` for execution.
 
@@ -30,6 +32,8 @@ syntax/static semantics, `exe_` for execution.
 
 - GUI library: Tkinter (standard library). Each panel's constructor is
   `__init__(self, parent)`.
+- UI chrome uses Lato when installed and Segoe UI otherwise; editor, console,
+  and token content remain monospaced for readability.
 - Each `show_...` method replaces the old content and does not append to it.
 - Do not name any file `token.py`. It replaces Python's built-in `token` module
   and breaks the program.

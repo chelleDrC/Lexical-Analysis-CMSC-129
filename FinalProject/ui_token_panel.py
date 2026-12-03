@@ -6,6 +6,9 @@ stream from the .tkn file line by line, next to the code line it came from.
 """
 
 import tkinter as tk
+from tkinter import ttk
+
+from ui_theme import COLORS, ui_font_family
 
 TOKEN_FONT = ("Consolas", 11)
 
@@ -13,21 +16,38 @@ TOKEN_FONT = ("Consolas", 11)
 class TokenPanel(tk.Frame):
 
     def __init__(self, parent):
-        super().__init__(parent)
+        super().__init__(parent, background=COLORS["surface"])
 
-        scrollbar = tk.Scrollbar(self)
+        scrollbar = ttk.Scrollbar(
+            self,
+            style="IOL.Vertical.TScrollbar",
+        )
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
         self.text = tk.Text(self, state=tk.DISABLED, wrap=tk.NONE,
                             font=TOKEN_FONT, padx=6, pady=4,
-                            yscrollcommand=scrollbar.set)
+                            yscrollcommand=scrollbar.set,
+                            background=COLORS["console"],
+                            foreground=COLORS["text"],
+                            insertbackground=COLORS["blue"],
+                            selectbackground="#CFE0FF",
+                            selectforeground=COLORS["navy"],
+                            relief=tk.FLAT,
+                            highlightthickness=1,
+                            highlightbackground=COLORS["border"],
+                            highlightcolor=COLORS["blue"],
+                            borderwidth=0)
         self.text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar.config(command=self.text.yview)
 
-        self.text.tag_configure("line_number", foreground="#5f6368")
-        self.text.tag_configure("token", foreground="#0b57d0")
-        self.text.tag_configure("error", foreground="#b00020")
-        self.text.tag_configure("heading", font=TOKEN_FONT + ("bold",))
+        self.text.tag_configure("line_number", foreground=COLORS["muted"])
+        self.text.tag_configure("token", foreground=COLORS["blue"])
+        self.text.tag_configure("error", foreground=COLORS["error"])
+        self.text.tag_configure(
+            "heading",
+            font=(ui_font_family(self), 10, "bold"),
+            foreground=COLORS["navy"],
+        )
 
     def show_tokens(self, tokens):
         """Lists every token: line number, token name and lexeme (PE02 view)."""

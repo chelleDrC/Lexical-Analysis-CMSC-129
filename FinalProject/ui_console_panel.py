@@ -7,6 +7,9 @@ runtime output.
 """
 
 import tkinter as tk
+from tkinter import ttk
+
+from ui_theme import COLORS, ui_font_family
 
 CONSOLE_FONT = ("Consolas", 11)
 
@@ -14,21 +17,38 @@ CONSOLE_FONT = ("Consolas", 11)
 class ConsolePanel(tk.Frame):
 
     def __init__(self, parent):
-        super().__init__(parent)
-        scrollbar = tk.Scrollbar(self)
+        super().__init__(parent, background=COLORS["surface"])
+        scrollbar = ttk.Scrollbar(
+            self,
+            style="IOL.Vertical.TScrollbar",
+        )
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
         self.text = tk.Text(self, height=9, state=tk.DISABLED, wrap=tk.WORD,
                             font=CONSOLE_FONT, padx=6, pady=4,
-                            yscrollcommand=scrollbar.set)
+                            yscrollcommand=scrollbar.set,
+                            background=COLORS["console"],
+                            foreground=COLORS["text"],
+                            insertbackground=COLORS["blue"],
+                            selectbackground="#CFE0FF",
+                            selectforeground=COLORS["navy"],
+                            relief=tk.FLAT,
+                            highlightthickness=1,
+                            highlightbackground=COLORS["border"],
+                            highlightcolor=COLORS["blue"],
+                            borderwidth=0)
         scrollbar.config(command=self.text.yview)
 
-        self.text.tag_configure("success", foreground="#1b7f3a")
-        self.text.tag_configure("error", foreground="#b00020")
-        self.text.tag_configure("warning", foreground="#9a6700")
-        self.text.tag_configure("info", foreground="#5f6368")
-        self.text.tag_configure("heading", font=CONSOLE_FONT + ("bold",))
-        self.text.tag_configure("output", foreground="#000000")
+        self.text.tag_configure("success", foreground=COLORS["success"])
+        self.text.tag_configure("error", foreground=COLORS["error"])
+        self.text.tag_configure("warning", foreground=COLORS["warning"])
+        self.text.tag_configure("info", foreground=COLORS["muted"])
+        self.text.tag_configure(
+            "heading",
+            font=(ui_font_family(self), 10, "bold"),
+            foreground=COLORS["navy"],
+        )
+        self.text.tag_configure("output", foreground=COLORS["text"])
         self.text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
     # ------------------------------------------------------------------

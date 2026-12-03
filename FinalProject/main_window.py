@@ -30,6 +30,13 @@ from ui_console_panel import ConsolePanel
 from ui_editor_panel import EditorPanel
 from ui_token_panel import TokenPanel
 from ui_variable_panel import VariablePanel
+from ui_theme import (
+    COLORS,
+    RoundedButton,
+    RoundedCard,
+    apply_theme,
+    ui_font_family,
+)
 
 IDE_NAME = "IOL Studio"
 SOURCE_EXTENSION = ".iol"
@@ -89,6 +96,7 @@ class MainWindow:
 
     def __init__(self, root):
         self.root = root
+        self.ui_font = apply_theme(root)
         self.root.geometry("1200x780")
         self.root.minsize(820, 520)
 
@@ -121,9 +129,18 @@ class MainWindow:
     # ------------------------------------------------------------------
 
     def create_menu(self):
-        menubar = tk.Menu(self.root)
+        menu_options = {
+            "background": COLORS["surface"],
+            "foreground": COLORS["text"],
+            "activebackground": COLORS["blue_light"],
+            "activeforeground": COLORS["navy"],
+            "font": (self.ui_font, 10),
+            "borderwidth": 0,
+            "relief": tk.FLAT,
+        }
+        menubar = tk.Menu(self.root, **menu_options)
 
-        file_menu = tk.Menu(menubar, tearoff=False)
+        file_menu = tk.Menu(menubar, tearoff=False, **menu_options)
         file_menu.add_command(label="New File", command=self.new_file,
                               accelerator=SHORTCUTS["new"][1])
         file_menu.add_command(label="Open File...", command=self.open_file,
@@ -137,7 +154,7 @@ class MainWindow:
         file_menu.add_command(label="Exit", command=self.exit_program)
         menubar.add_cascade(label="File", menu=file_menu)
 
-        edit_menu = tk.Menu(menubar, tearoff=False)
+        edit_menu = tk.Menu(menubar, tearoff=False, **menu_options)
         for label, event, keys in (("Undo", "<<Undo>>", "Ctrl+Z"),
                                    ("Redo", "<<Redo>>", "Ctrl+Y"),
                                    (None, None, None),
@@ -152,7 +169,7 @@ class MainWindow:
                                       command=lambda e=event: self.edit(e))
         menubar.add_cascade(label="Edit", menu=edit_menu)
 
-        run_menu = tk.Menu(menubar, tearoff=False)
+        run_menu = tk.Menu(menubar, tearoff=False, **menu_options)
         run_menu.add_command(label="Compile Code", command=self.compile_code,
                              accelerator=SHORTCUTS["compile"][1])
         run_menu.add_command(label="Show Tokenized Code",
@@ -163,7 +180,7 @@ class MainWindow:
                              accelerator=SHORTCUTS["execute"][1])
         menubar.add_cascade(label="Run", menu=run_menu)
 
-        help_menu = tk.Menu(menubar, tearoff=False)
+        help_menu = tk.Menu(menubar, tearoff=False, **menu_options)
         help_menu.add_command(label="IOL Quick Reference",
                               command=self.show_quick_reference)
         help_menu.add_command(label=f"About {IDE_NAME}", command=self.show_about)
@@ -172,35 +189,84 @@ class MainWindow:
         self.root.config(menu=menubar)
 
     def create_toolbar(self):
-        toolbar = tk.Frame(self.root, bd=1, relief=tk.RAISED)
+        toolbar = tk.Frame(
+            self.root,
+            background=COLORS["surface"],
+            padx=12,
+            pady=9,
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
+        )
         toolbar.pack(side=tk.TOP, fill=tk.X)
-        buttons = (("New File", self.new_file, 2),
-                   ("Open File", self.open_file, 2),
-                   ("Save", self.save_file, 2),
-                   ("Save As", self.save_file_as, 2),
-                   ("Compile Code (F7)", self.compile_code, 14),
-                   ("Show Tokenized Code (F8)", self.show_tokenized_code, 2),
-                   ("Execute Code (F5)", self.execute_code, 2))
-        for text, command, left_gap in buttons:
-            tk.Button(toolbar, text=text, command=command).pack(
-                side=tk.LEFT, padx=(left_gap, 2), pady=2)
+        tk.Label(
+            toolbar,
+            text="IOL Studio",
+            font=(self.ui_font, 14, "bold"),
+            foreground=COLORS["navy"],
+            background=COLORS["surface"],
+        ).pack(side=tk.LEFT, padx=(2, 14))
+        tk.Frame(
+            toolbar,
+            width=1,
+            height=28,
+            background=COLORS["border"],
+        ).pack(side=tk.LEFT, padx=(0, 10))
+
+        buttons = (
+            ("New File", self.new_file, "secondary"),
+            ("Open File", self.open_file, "secondary"),
+            ("Save", self.save_file, "secondary"),
+            ("Save As", self.save_file_as, "outline"),
+            ("Compile (F7)", self.compile_code, "primary"),
+            ("Tokens (F8)", self.show_tokenized_code, "secondary"),
+            ("Run (F5)", self.execute_code, "primary"),
+        )
+        for text, command, variant in buttons:
+            RoundedButton(
+                toolbar, text=text, command=command, variant=variant
+            ).pack(side=tk.LEFT, padx=4)
 
     def create_status_bar(self):
-        status = tk.Frame(self.root, bd=1, relief=tk.SUNKEN)
+        status = tk.Frame(
+            self.root,
+            background=COLORS["blue_light"],
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
+        )
         status.pack(side=tk.BOTTOM, fill=tk.X)
-        self.status_bar = tk.Label(status, text=" Ready", anchor=tk.W)
+        label_options = {
+            "background": COLORS["blue_light"],
+            "foreground": COLORS["navy"],
+            "font": (self.ui_font, 9),
+            "pady": 5,
+        }
+        self.status_bar = tk.Label(
+            status, text=" Ready", anchor=tk.W, **label_options
+        )
         self.status_bar.pack(side=tk.LEFT)
-        self.cursor_label = tk.Label(status, text="Ln 1, Col 1 ", anchor=tk.E)
+        self.cursor_label = tk.Label(
+            status, text="Ln 1, Col 1 ", anchor=tk.E, **label_options
+        )
         self.cursor_label.pack(side=tk.RIGHT)
 
     def create_main_area(self):
-        main_area = ttk.PanedWindow(self.root, orient=tk.HORIZONTAL)
-        main_area.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
+        main_area = ttk.PanedWindow(
+            self.root,
+            orient=tk.HORIZONTAL,
+            style="IOL.TPanedwindow",
+        )
+        main_area.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
-        left_side = ttk.PanedWindow(main_area, orient=tk.VERTICAL)
+        left_side = ttk.PanedWindow(
+            main_area,
+            orient=tk.VERTICAL,
+            style="IOL.TPanedwindow",
+        )
 
         # Code editor in a tab labelled with the file name
-        self.editor_tabs = ttk.Notebook(left_side)
+        self.editor_card = RoundedCard(left_side)
+        self.editor_tabs = ttk.Notebook(self.editor_card.content)
+        self.editor_tabs.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
         self.editor_panel = EditorPanel(self.editor_tabs,
                                         on_change=self.editor_changed)
         self.editor_tabs.add(self.editor_panel, text="")
@@ -208,14 +274,16 @@ class MainWindow:
                                     lambda event: self.update_titles())
 
         # Console and tokenized code share the bottom area
-        self.output_tabs = ttk.Notebook(left_side)
+        self.output_card = RoundedCard(left_side)
+        self.output_tabs = ttk.Notebook(self.output_card.content)
+        self.output_tabs.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
         self.console_panel = ConsolePanel(self.output_tabs)
         self.token_panel = TokenPanel(self.output_tabs)
         self.output_tabs.add(self.console_panel, text="  Console  ")
         self.output_tabs.add(self.token_panel, text="  Tokenized Code  ")
 
-        left_side.add(self.editor_tabs, weight=3)
-        left_side.add(self.output_tabs, weight=2)
+        left_side.add(self.editor_card, weight=3)
+        left_side.add(self.output_card, weight=2)
 
         self.variable_panel = VariablePanel(main_area)
 
@@ -227,6 +295,11 @@ class MainWindow:
             left_side.update_idletasks()
             left_side.sashpos(0, int(left_side.winfo_height() * 0.6))
         self.root.after(50, place_divider)
+
+        def place_main_divider():
+            main_area.update_idletasks()
+            main_area.sashpos(0, int(main_area.winfo_width() * 0.72))
+        self.root.after(50, place_main_divider)
 
     def bind_shortcuts(self):
         actions = {"new": self.new_file, "open": self.open_file,
@@ -509,8 +582,22 @@ class MainWindow:
     def show_quick_reference(self):
         window = tk.Toplevel(self.root)
         window.title(f"{IDE_NAME} - IOL Quick Reference")
-        text = tk.Text(window, width=76, height=19, font=("Consolas", 11),
-                       padx=10, pady=10)
+        window.configure(background=COLORS["background"])
+        text = tk.Text(
+            window,
+            width=76,
+            height=19,
+            font=(ui_font_family(window), 11),
+            padx=10,
+            pady=10,
+            background=COLORS["surface"],
+            foreground=COLORS["text"],
+            insertbackground=COLORS["blue"],
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
+            highlightcolor=COLORS["blue"],
+            borderwidth=0,
+        )
         text.insert("1.0", QUICK_REFERENCE)
         text.config(state=tk.DISABLED)
         text.pack(fill=tk.BOTH, expand=True)

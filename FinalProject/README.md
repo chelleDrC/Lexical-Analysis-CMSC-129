@@ -8,7 +8,9 @@
 Compiler and IDE for the **Integer-Oriented Language (IOL)**. It builds on the
 PE02 lexical analyzer (`lex_scanner.py`, the panels and the `.tkn` writer) and
 adds syntax analysis, static semantics (type checking) and program execution.
-It uses Python 3 and only the standard library (Tkinter).
+It uses Python 3 and only the standard library (Tkinter). The refreshed
+interface uses a blue palette, rounded cards and toolbar buttons, and Lato
+where installed (otherwise it falls back to Segoe UI).
 
 ## Group Members & Work Distribution
 
@@ -32,6 +34,7 @@ All program files sit together in the FinalProject folder, next to the main prog
 ```
 FinalProject/
 ├── main_window.py         Richelle - IDE window, menus, shortcuts, main()
+├── ui_theme.py            shared colors, fonts, rounded buttons and cards
 ├── ui_editor_panel.py     Richelle - code editor (line numbers, colors)
 ├── compiler.py            Richelle - compile pipeline, .tkn write/read
 ├── lex_data.py            Johnric  - Token, LexError, Variable, LexResult

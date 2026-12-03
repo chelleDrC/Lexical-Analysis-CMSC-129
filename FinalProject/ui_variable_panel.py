@@ -14,18 +14,50 @@ Shared contract:
 import tkinter as tk
 from tkinter import ttk
 
+from ui_theme import COLORS, RoundedCard, ui_font_family
 
-class VariablePanel(tk.LabelFrame):
+
+class VariablePanel(tk.Frame):
     """UI panel that displays the table of variables."""
 
     def __init__(self, parent):
-        super().__init__(parent, text="Table of Variables Used")
+        super().__init__(
+            parent,
+            background=COLORS["background"],
+            borderwidth=0,
+        )
+        self.card = RoundedCard(self)
+        self.card.pack(fill=tk.BOTH, expand=True)
+        body = self.card.content
 
-        self.scrollbar = ttk.Scrollbar(self, orient=tk.VERTICAL)
+        heading = tk.Label(
+            body,
+            text="Table of Variables Used",
+            anchor=tk.W,
+            background=COLORS["surface"],
+            foreground=COLORS["navy"],
+            font=(ui_font_family(self), 11, "bold"),
+            padx=12,
+            pady=12,
+        )
+        heading.pack(fill=tk.X)
+        tk.Frame(
+            body,
+            height=1,
+            background=COLORS["border"],
+        ).pack(fill=tk.X)
+
+        table_area = tk.Frame(body, background=COLORS["surface"])
+        table_area.pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
+        self.scrollbar = ttk.Scrollbar(
+            table_area,
+            orient=tk.VERTICAL,
+            style="IOL.Vertical.TScrollbar",
+        )
         self.scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
         self.table = ttk.Treeview(
-            self,
+            table_area,
             columns=("name", "type", "value"),
             show="headings",
             selectmode="browse",
@@ -37,9 +69,9 @@ class VariablePanel(tk.LabelFrame):
         self.table.heading("type", text="Data Type", anchor=tk.CENTER)
         self.table.heading("value", text="Value", anchor=tk.W)
 
-        self.table.column("name", width=120, minwidth=80, anchor=tk.W)
-        self.table.column("type", width=80, minwidth=60, anchor=tk.CENTER)
-        self.table.column("value", width=160, minwidth=60, anchor=tk.W)
+        self.table.column("name", width=112, minwidth=90, anchor=tk.W)
+        self.table.column("type", width=74, minwidth=64, anchor=tk.CENTER)
+        self.table.column("value", width=90, minwidth=64, anchor=tk.W)
 
         self.table.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
