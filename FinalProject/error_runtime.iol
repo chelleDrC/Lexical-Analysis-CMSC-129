@@ -1,0 +1,6 @@
+IOL
+	INT age
+	BEG age
+	PRINT age NEWLN
+	PRINT DIV 10 SUB age age
+LOI
